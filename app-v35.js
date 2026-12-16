@@ -34,7 +34,31 @@ function persistCloud(v){localStorage.setItem(CK,JSON.stringify(v));cloud=v}
 function status(t){$('syncstatus').textContent=t;$('cloudstatus').textContent=t}
 async function request(path,method='GET',body,token,prefer){const headers={apikey:PK,'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;if(prefer)headers.Prefer=prefer;const res=await fetch(API+path,{method,headers,cache:'no-store',...(body===undefined?{}:{body:JSON.stringify(body)})});const raw=await res.text();let data=null;try{data=raw?JSON.parse(raw):null}catch{}if(!res.ok)throw Error(data?.message||data?.msg||data?.error_description||('HTTP '+res.status));return data}
 async function session(){if(!cloud?.session)throw Error('Keine Sitzung');if(cloud.session.expires_at>Date.now()/1000+60)return cloud.session;try{const stored=JSON.parse(localStorage.getItem(CK)||'null');if(stored?.session?.user?.id===cloud.session.user.id&&stored.session.refresh_token!==cloud.session.refresh_token&&stored.session.expires_at>Date.now()/1000+60){cloud=stored;return cloud.session}}catch{}const v=await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:cloud.session.refresh_token});if(!v?.access_token||!v?.user)throw Error('Sitzung konnte nicht erneuert werden');persistCloud({...cloud,session:v});return v}
-async function anonymous(){if(cloud?.session)return session();const v=await request('/auth/v1/signup','POST',{data:{}});if(!v?.access_token||!v?.user)throw Error('Keine Sitzung erhalten');persistCloud({name:'',session:v});return v}
+const TURNSTILE_SITE_KEY=''; // Set only the public widget site key after Cloudflare setup.
+let turnstileLoader=null;
+async function loadTurnstile(){
+ if(window.turnstile)return window.turnstile;
+ if(!turnstileLoader)turnstileLoader=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;
+  const timer=setTimeout(()=>{script.remove();reject(Error('Sicherheitsprüfung konnte nicht geladen werden.'))},20000);
+  script.onload=()=>{clearTimeout(timer);window.turnstile?resolve(window.turnstile):reject(Error('Sicherheitsprüfung nicht verfügbar.'))};
+  script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('Sicherheitsprüfung konnte nicht geladen werden.'))};
+  document.head.append(script);
+ }).catch(e=>{turnstileLoader=null;throw e});
+ return turnstileLoader
+}
+async function captchaToken(){
+ if(!TURNSTILE_SITE_KEY)return null;
+ status('Sicherheitsprüfung für die Anmeldung …');
+ const api=await loadTurnstile(),box=document.createElement('div');box.style.margin='12px 0';
+ $('leaderboardview').insertBefore(box,$('joinbox'));
+ let widget,timer;
+ try{return await new Promise((resolve,reject)=>{
+  timer=setTimeout(()=>reject(Error('Sicherheitsprüfung abgelaufen. Bitte erneut versuchen.')),120000);
+  api.ready(()=>{try{widget=api.render(box,{sitekey:TURNSTILE_SITE_KEY,theme:'auto',appearance:'interaction-only',action:'signup',callback:resolve,'error-callback':()=>reject(Error('Sicherheitsprüfung fehlgeschlagen. Bitte erneut versuchen.')),'expired-callback':()=>reject(Error('Sicherheitsprüfung abgelaufen.')),'timeout-callback':()=>reject(Error('Sicherheitsprüfung abgelaufen.'))})}catch(e){reject(e)}});
+ })}finally{clearTimeout(timer);if(widget!==undefined)try{api.remove(widget)}catch{}box.remove()}
+}
+async function anonymous(){if(cloud?.session)return session();const token=await captchaToken();const body={data:{},...(token?{gotrue_meta_security:{captcha_token:token}}:{})};const v=await request('/auth/v1/signup','POST',body);if(!v?.access_token||!v?.user)throw Error('Keine Sitzung erhalten');persistCloud({name:'',session:v});return v}
 const rpc=(name,body,token)=>request('/rest/v1/rpc/'+name,'POST',body,token);
 const same=(a,b)=>canonical(a)===canonical(b);
 const snap=()=>({work:s.work,history:s.history});
