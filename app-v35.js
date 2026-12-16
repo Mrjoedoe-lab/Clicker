@@ -34,7 +34,7 @@ function persistCloud(v){localStorage.setItem(CK,JSON.stringify(v));cloud=v}
 function status(t){$('syncstatus').textContent=t;$('cloudstatus').textContent=t}
 async function request(path,method='GET',body,token,prefer){const headers={apikey:PK,'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;if(prefer)headers.Prefer=prefer;const res=await fetch(API+path,{method,headers,cache:'no-store',...(body===undefined?{}:{body:JSON.stringify(body)})});const raw=await res.text();let data=null;try{data=raw?JSON.parse(raw):null}catch{}if(!res.ok)throw Error(data?.message||data?.msg||data?.error_description||('HTTP '+res.status));return data}
 async function session(){if(!cloud?.session)throw Error('Keine Sitzung');if(cloud.session.expires_at>Date.now()/1000+60)return cloud.session;try{const stored=JSON.parse(localStorage.getItem(CK)||'null');if(stored?.session?.user?.id===cloud.session.user.id&&stored.session.refresh_token!==cloud.session.refresh_token&&stored.session.expires_at>Date.now()/1000+60){cloud=stored;return cloud.session}}catch{}const v=await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:cloud.session.refresh_token});if(!v?.access_token||!v?.user)throw Error('Sitzung konnte nicht erneuert werden');persistCloud({...cloud,session:v});return v}
-const TURNSTILE_SITE_KEY=''; // Set only the public widget site key after Cloudflare setup.
+const TURNSTILE_SITE_KEY='0x4AAAAAAGzNqm0ww4IGm5YS'; // Set only the public widget site key after Cloudflare setup.
 let turnstileLoader=null;
 async function loadTurnstile(){
  if(window.turnstile)return window.turnstile;
