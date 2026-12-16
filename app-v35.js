@@ -1,5 +1,5 @@
 
-const $=id=>document.getElementById(id),KEY='cindy-v3.5',fresh=()=>({remaining:1205000,end:null,started:false,logs:[],extra:0});let s={work:fresh(),history:[]},legacy=null;try{localStorage.removeItem('cindy-v2');localStorage.removeItem('klickzaehler-v1');const raw=localStorage.getItem(KEY);if(raw)s=JSON.parse(raw);legacy=JSON.parse(localStorage.getItem('klickzaehler-v1')||'null')}catch(e){$('error').textContent='Speicher konnte nicht gelesen werden.'}
+const $=id=>document.getElementById(id),KEY='cindy-v3.5.1',fresh=()=>({remaining:1205000,end:null,started:false,logs:[],extra:0});let s={work:fresh(),history:[]},legacy=null;try{if(!localStorage.getItem('cindy-profile-reset-2')){localStorage.removeItem('cindy-cloud-v1');localStorage.removeItem('cindy-v3.5');localStorage.setItem('cindy-profile-reset-2','1')}localStorage.removeItem('cindy-v2');localStorage.removeItem('klickzaehler-v1');const raw=localStorage.getItem(KEY);if(raw)s=JSON.parse(raw);legacy=JSON.parse(localStorage.getItem('klickzaehler-v1')||'null')}catch(e){$('error').textContent='Speicher konnte nicht gelesen werden.'}
 const fmt=t=>{t=Math.max(0,Math.floor(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')},remaining=()=>Math.max(0,s.work.end===null?s.work.remaining:s.work.end-Date.now());
 function save(next){try{localStorage.setItem(KEY,JSON.stringify(next));s=next;$('error').textContent='';draw();return true}catch(e){$('error').textContent='Speichern fehlgeschlagen.';return false}}
 function work(p){return save({...s,work:{...s.work,...p}})}
@@ -55,7 +55,7 @@ async function captchaToken(){
  let widget,timer;
  try{return await new Promise((resolve,reject)=>{
   timer=setTimeout(()=>reject(Error('Sicherheitsprüfung abgelaufen. Bitte erneut versuchen.')),120000);
-  api.ready(()=>{try{widget=api.render(box,{sitekey:TURNSTILE_SITE_KEY,theme:'auto',appearance:'interaction-only',action:'signup',callback:resolve,'error-callback':()=>reject(Error('Sicherheitsprüfung fehlgeschlagen. Bitte erneut versuchen.')),'expired-callback':()=>reject(Error('Sicherheitsprüfung abgelaufen.')),'timeout-callback':()=>reject(Error('Sicherheitsprüfung abgelaufen.'))})}catch(e){reject(e)}});
+  try{widget=api.render(box,{sitekey:TURNSTILE_SITE_KEY,theme:'auto',appearance:'interaction-only',action:'signup',callback:resolve,'error-callback':()=>reject(Error('Sicherheitsprüfung fehlgeschlagen. Bitte erneut versuchen.')),'expired-callback':()=>reject(Error('Sicherheitsprüfung abgelaufen.')),'timeout-callback':()=>reject(Error('Sicherheitsprüfung abgelaufen.'))})}catch(e){reject(e)}
  })}finally{clearTimeout(timer);if(widget!==undefined)try{api.remove(widget)}catch{}box.remove()}
 }
 async function anonymous(){if(cloud?.session)return session();const token=await captchaToken();const body={data:{},...(token?{gotrue_meta_security:{captcha_token:token}}:{})};const v=await request('/auth/v1/signup','POST',body);if(!v?.access_token||!v?.user)throw Error('Keine Sitzung erhalten');persistCloud({name:'',session:v});return v}
